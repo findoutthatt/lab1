@@ -5,7 +5,6 @@ on:
     branches: [ "main" ]
 
 jobs:
-  # Джоба 1: Linter (перевірка коду)
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -15,7 +14,6 @@ jobs:
           npm install -g htmlhint
           htmlhint index.html
 
-  # Джоба 2 і 3: Збірка і додавання Docker image до registry
   build-and-push:
     needs: lint
     runs-on: ubuntu-latest
@@ -24,20 +22,27 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
-
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Lowercase Repository Name
         run: echo "REPO=${GITHUB_REPOSITORY,,}" >>${GITHUB_ENV}
-
       - name: Build and push Docker image
         uses: docker/build-push-action@v5
         with:
           context: .
           push: true
           tags: ghcr.io/${{ env.REPO }}:latest
+
+  k6-test:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run k6 load test
+        uses: grafana/k6-action@v0.3.1
+        with:
+          filename: test.js
